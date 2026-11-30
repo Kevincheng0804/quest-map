@@ -54,7 +54,7 @@ test('待辦清單變成關卡，狀態對應正確', () => {
   assert.match(p.aiSays, /做畫面/);
   assert.equal(p.toast, null, '第一次列清單不算結構改變，不跳通知');
   assert.ok(p.levels.every(l => !l.isNew));
-  assert.deepEqual(summarize(p), { done: 1, total: 3, waiting: false, waitingFor: null, waitingName: null, mood: 'work', cup: 0, others: 0 });
+  assert.deepEqual(summarize(p), { done: 1, total: 3, waiting: false, waitingFor: null, waitingName: null, mood: 'work', cup: 0, fill: 1 / 3, others: 0 });
 });
 
 test('關卡 id 在狀態更新之間保持不變', () => {
@@ -1326,4 +1326,30 @@ test('Spectra 有多個進行中的變更、還沒對上：「處理你的要求
   const t = createSession();
   t.handle({ hook_event_name: 'UserPromptSubmit', prompt: '改設計' });
   assert.match(t.plan().levels[0].plain, /沒有列出步驟清單/, '沒有 ambiguous 時照舊');
+});
+
+const lvl = (id, status) => ({ id, title: id, status });
+test('水位：整個世界的進度（已通關關數＋這一關的進度）÷ 總關數；全部完成才滿', () => {
+  const four = st => ({ levels: ['a', 'b', 'c', 'd'].map((id, i) => lvl(id, st[i])), cup: 0 });
+  assert.equal(summarize({ ...four(['todo', 'todo', 'todo', 'todo']) }).fill, 0);
+  assert.equal(summarize({ ...four(['done', 'todo', 'todo', 'todo']), cup: 0 }).fill, 0.25);
+  assert.equal(summarize({ ...four(['done', 'done', 'doing', 'todo']), cup: 0.5 }).fill, 0.625);
+  assert.equal(summarize({ ...four(['done', 'done', 'done', 'doing']), cup: 0.96 }).fill, 0.97, '進行中最多 97%');
+  assert.equal(summarize({ ...four(['done', 'done', 'done', 'done']), cup: 1 }).fill, 1, '全部完成才滿');
+  assert.equal(summarize({ levels: [lvl('a', 'done'), lvl('b', 'cancel'), lvl('c', 'doing')], cup: 0.5 }).fill, 0.75, '已拆除的不算在總數裡');
+  assert.equal(summarize({ levels: [], cup: 0 }).fill, 0);
+  assert.equal(summarize({ levels: [lvl('solo1', 'doing')], cup: 0.4 }).fill, 0.4, '沒清單的小任務：就是這一關的進度');
+});
+
+test('水位：過關時順順升，不會衝到最高又退掉（Cowork 與 Claude Code 都是）', () => {
+  const s = createSession();
+  s.startChat('錄音整理');
+  s.applyPlan({ goal: 'g', steps: [{ title: '甲', status: 'in_progress' }, { title: '乙', status: 'pending' }, { title: '丙', status: 'pending' }, { title: '丁', status: 'pending' }] });
+  const fills = [summarize(s.plan()).fill];
+  const stepsOf = n => ['甲', '乙', '丙', '丁'].map((t, i) => ({ title: t, status: i < n ? 'completed' : i === n ? 'in_progress' : 'pending' }));
+  for (let n = 1; n <= 3; n++) { s.applyPlan({ goal: 'g', steps: stepsOf(n) }); fills.push(summarize(s.plan()).fill); }
+  s.applyPlan({ goal: 'g', steps: stepsOf(4) }); fills.push(summarize(s.plan()).fill);
+  assert.ok(fills.every((f, i) => i === 0 || f > fills[i - 1]), '一路往上：' + fills.join(', '));
+  assert.ok(fills.slice(0, -1).every(f => f < 0.9), '還沒全部完成前都不會接近滿：' + fills.join(', '));
+  assert.equal(fills[fills.length - 1], 1);
 });

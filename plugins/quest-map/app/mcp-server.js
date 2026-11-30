@@ -15,7 +15,7 @@ const REMOTE_INSTRUCTIONS = '使用者桌面上有一張「闖關地圖」，但
 
 const INSTRUCTIONS = [
   '先看這條：排程任務（提示開頭是 <scheduled-task、或由排程／定時啟動）、自動化、CI、claude -p 無頭模式、子代理、背景或例行工作、單純問答聊天翻譯、一兩步就做完的小事，都不要呼叫這些地圖工具，也不要為了地圖多列待辦，直接做事。地圖是給坐在電腦前看著對話的人用的；判斷不出來有沒有人在看時，寧可不用。',
-  '使用者桌面上有一張「闖關地圖」和螢幕邊緣的水位，把你的工作畫成關卡，給不懂程式的人看進度。每個任務是一杯水，任務裡的小步驟每做完一步，水就漲一格。',
+  '使用者桌面上有一張「闖關地圖」和螢幕邊緣的水位，把你的工作畫成關卡，給不懂程式的人看進度。水位代表整個世界的進度：每過一關、每做完一個小步驟，水位就升一些，全部完成才會滿。',
   '先判斷你在哪裡：在 Claude Code 裡，狀態由 hooks 自動同步，照下面 1 到 3 做；如果你沒有待辦清單工具（TodoWrite、TaskCreate），就改用 quest_plan 送出整份步驟，之後每次有變動再送完整清單（要請使用者動手的步驟，標題開頭加「【你來做】」）。在 Cowork（有「進度」面板）或一般聊天裡沒有自動同步，請改用 quest_plan：任務一開始就送出整份步驟清單，之後每次進度有變動（開始某一步、做完某一步、新增或拿掉步驟）都再送一次完整清單，內容跟你的進度面板一樣；做完時在 summary 寫一句白話結果；需要使用者動手時填 waiting_for。在 Cowork／聊天裡不要用 describe_quest。在 Cowork 裡，使用者在場、工作會持續一陣子且超過一個步驟（例如下載、整理檔案、寫程式、研究後產出檔案）時，主動這樣做，不用等使用者要求；單純問答、聊天、翻譯、解釋、排程任務不用。',
   '在 Claude Code 裡，任務的狀態（未開始、進行中、完成）會自動同步，你不用回報。你要做的是替它補上白話文字：',
   '1. 有待辦清單時：每次建立清單，或清單新增、改寫項目之後，呼叫一次 describe_quest，替每個項目補上白話名稱，並把它拆成 2 到 5 個小步驟（steps）。',
@@ -133,7 +133,7 @@ async function onRequest(msg) {
       return reply({
         protocolVersion: params.protocolVersion || '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'quest-map', version: '0.21.0' },
+        serverInfo: { name: 'quest-map', version: '0.22.0' },
         instructions: REMOTE ? REMOTE_INSTRUCTIONS : INSTRUCTIONS
       });
     case 'ping': return reply({});

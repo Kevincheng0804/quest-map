@@ -706,6 +706,9 @@ function summarize(plan) {
     : act.length && done === act.length ? 'happy'
     : act.some(l => l.status === 'doing' || l.status === 'adjust') ? 'work' : 'sleep';
   const cup = Number.isFinite(plan.cup) ? plan.cup : (act.length && done === act.length ? 1 : 0);
+  // 水位 = 整個世界的進度：已通關的關數，加上目前這一關的進度（cup），除以總關數。全部完成才滿，進行中最多 97%
+  const total = act.length, complete = total > 0 && done === total;
+  const fill = complete ? 1 : total ? Math.min(0.97, (done + Math.min(Math.max(cup, 0), 0.96)) / total) : 0;
   const list = plan.sessions || [];
   const me = list.find(x => x.id === plan.selected);
   const other = list.find(x => x.waiting && x.id !== plan.selected);
@@ -716,7 +719,7 @@ function summarize(plan) {
     waiting = true; waitingName = other.name;
     waitingFor = `${other.name}：${other.waitingFor || tr('wait.default')}`;
   }
-  return { done, total: act.length, waiting, waitingFor, waitingName, mood, cup, others: Math.max(list.length - 1, 0) };
+  return { done, total: act.length, waiting, waitingFor, waitingName, mood, cup, fill, others: Math.max(list.length - 1, 0) };
 }
 
 module.exports = { stripPrompt, setLang: require('./i18n').setLang, createHub, createSession, summarize, activityOf, summaryOf, cleanPrompt };
