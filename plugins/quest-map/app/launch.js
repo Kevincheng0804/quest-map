@@ -2,21 +2,35 @@
 // 打開桌面上的闖關地圖。第一次會下載桌面視窗元件（Electron，約 100 MB）到使用者層級的共用資料夾，
 // Claude Code、Cowork 共用同一份。
 // 用法：node launch.js [--data <其他要先找的資料夾>] [--auto]
-//   --auto：只在已經安裝過時才啟動，不下載、不出聲（給 SessionStart hook 用）
+//   --auto：只在已經安裝過時才啟動，不下載、不出聲（給 hook 用）
+//   --prompt：給 UserPromptSubmit hook 用。使用者送出第一句話才自動打開地圖（只是切到專案、還沒打字不會跳出來）；
+//             排程任務、只有系統訊息的提示不開。地圖是這次才啟動的，會把這句話補送給它，不然這一句就漏掉了
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
-const { execSync } = require('child_process');
+const { execSync, spawnSync } = require('child_process');
+const { autoLaunchAllowed } = require('./launch-gate');
 const { PORT, sharedDir, candidateDirs, findElectron, alive, spawnApp, replaceIfOld, myVersion, isRemote } = require('./runtime');
 
 const args = process.argv.slice(2);
 const auto = args.includes('--auto');
+const fromPrompt = args.includes('--prompt');
 const dataArg = args.includes('--data') ? args[args.indexOf('--data') + 1] : '';
 // 這次是誰要開地圖：hook 自動開（哪個專案）或使用者自己輸入 /quest-map:open
 const opener = auto ? { by: 'code', projectDir: process.env.CLAUDE_PROJECT_DIR } : { by: 'manual' };
 let upgraded = false;
 const say = t => { if (!auto) console.log(t); };
+
+// 讀 hook 從 stdin 送來的事件（最多等 800 毫秒）
+function readStdin() {
+  return new Promise(resolve => {
+    let b = '';
+    const done = () => resolve(b);
+    const t = setTimeout(done, 800);
+    process.stdin.on('data', c => { b += c; }).on('end', () => { clearTimeout(t); done(); }).on('error', () => { clearTimeout(t); done(); });
+  });
+}
 
 function post(urlPath) {
   return new Promise(resolve => {
@@ -29,6 +43,13 @@ function post(urlPath) {
 }
 
 (async () => {
+  let payloadText = '';
+  if (fromPrompt) {
+    payloadText = await readStdin();
+    let payload = null;
+    try { payload = JSON.parse(payloadText); } catch { /* 讀不懂就不開 */ }
+    if (!autoLaunchAllowed(payload)) return;
+  }
   if (isRemote()) return say('這個對話跑在雲端，闖關地圖在你的電腦上，從這裡打不開。請在桌面版的 Claude Code 選在你的電腦上執行（不是雲端），再輸入 /quest-map:open。');
   const dirs = candidateDirs(dataArg);
   if (await alive()) {
@@ -65,5 +86,11 @@ function post(urlPath) {
     if (!electron) { console.error('找不到下載好的桌面視窗元件。'); process.exit(1); }
   }
   spawnApp(electron, __dirname, upgraded ? { ...opener, upgraded: true } : opener);
+  if (fromPrompt && payloadText) {   // 地圖剛啟動：等它起來，再把這句話補送過去（原本的 hook 在地圖還沒開時已經送失敗了）
+    for (const end = Date.now() + 12000; Date.now() < end;) {
+      if (await alive(300)) { spawnSync(process.execPath, [path.join(__dirname, 'hook.js')], { input: payloadText, env: process.env, timeout: 4000 }); break; }
+      await new Promise(r => setTimeout(r, 400));
+    }
+  }
   say('闖關地圖已打開。按視窗右上的「縮到旁邊」可以收成螢幕邊緣的水位。');
 })();

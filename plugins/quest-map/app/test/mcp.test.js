@@ -231,12 +231,27 @@ test('MCP：地圖沒開、元件已安裝時，伺服器啟動會自動把它�
   fs.mkdirSync(pkg, { recursive: true });
   fs.writeFileSync(path.join(pkg, 'package.json'), '{"name":"electron","main":"index.js"}');
   fs.writeFileSync(path.join(pkg, 'index.js'), `module.exports = ${JSON.stringify(fake)};`);
-  await talk({ QUEST_PET_PORT: '1', QUEST_PET_RUNTIME: root, CLAUDE_PLUGIN_DATA: root, QUEST_PET_NO_AUTOLAUNCH: '' }, [init], 1500);
+  await talk({ QUEST_PET_PORT: '1', QUEST_PET_RUNTIME: root, CLAUDE_PLUGIN_DATA: root, QUEST_PET_NO_AUTOLAUNCH: '', CLAUDE_PROJECT_DIR: '/demo/proj' }, [init, call(2, 'describe_quest', { levels: [{ task: '1', title: 'x' }] })], 2500);
   const started = fs.existsSync(marker);
   const args = started ? fs.readFileSync(marker, 'utf8').trim() : '';
   fs.rmSync(root, { recursive: true, force: true });
   assert.ok(started, '假的 electron 被啟動了');
   assert.match(args, /app$/, '啟動參數是程式資料夾');
+});
+
+test('MCP：只是啟動（還沒有任何工具呼叫）不會自動打開地圖', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'qm-auto0-'));
+  const marker = path.join(root, 'started.txt');
+  const fake = path.join(root, 'fake-electron.sh');
+  fs.writeFileSync(fake, `#!/bin/sh\necho x > "${marker}"\n`, { mode: 0o755 });
+  const pkg = path.join(root, 'node_modules', 'electron');
+  fs.mkdirSync(pkg, { recursive: true });
+  fs.writeFileSync(path.join(pkg, 'package.json'), '{"name":"electron","main":"index.js"}');
+  fs.writeFileSync(path.join(pkg, 'index.js'), `module.exports = ${JSON.stringify(fake)};`);
+  await talk({ QUEST_PET_PORT: '1', QUEST_PET_RUNTIME: root, CLAUDE_PLUGIN_DATA: root, QUEST_PET_NO_AUTOLAUNCH: '' }, [init], 1500);
+  const started = fs.existsSync(marker);
+  fs.rmSync(root, { recursive: true, force: true });
+  assert.equal(started, false, '只切到專案、還沒說話，不該跳出地圖');
 });
 
 test('MCP：設定 QUEST_PET_NO_AUTOLAUNCH 就不會自動打開', async () => {
@@ -248,7 +263,7 @@ test('MCP：設定 QUEST_PET_NO_AUTOLAUNCH 就不會自動打開', async () => {
   fs.mkdirSync(pkg, { recursive: true });
   fs.writeFileSync(path.join(pkg, 'package.json'), '{"name":"electron","main":"index.js"}');
   fs.writeFileSync(path.join(pkg, 'index.js'), `module.exports = ${JSON.stringify(fake)};`);
-  await talk({ QUEST_PET_PORT: '1', QUEST_PET_RUNTIME: root, CLAUDE_PLUGIN_DATA: root, QUEST_PET_NO_AUTOLAUNCH: '1' }, [init], 1200);
+  await talk({ QUEST_PET_PORT: '1', QUEST_PET_RUNTIME: root, CLAUDE_PLUGIN_DATA: root, QUEST_PET_NO_AUTOLAUNCH: '1', CLAUDE_PROJECT_DIR: '/demo/proj' }, [init, call(2, 'describe_quest', { levels: [{ task: '1', title: 'x' }] })], 1500);
   const started = fs.existsSync(marker);
   fs.rmSync(root, { recursive: true, force: true });
   assert.equal(started, false);

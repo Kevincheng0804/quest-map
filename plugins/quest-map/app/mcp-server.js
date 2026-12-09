@@ -129,11 +129,11 @@ async function onRequest(msg) {
   const reply = result => send({ jsonrpc: '2.0', id, result });
   switch (method) {
     case 'initialize':
-      if (!REMOTE) ensureApp({ opener: opener() }).catch(() => {});   // 地圖沒開、元件也裝好了，就在背景打開；不下載、不出聲
+      // 不在這裡自動打開地圖：只是切到某個專案、還沒說話就跳出來很礙眼。使用者送出第一句話時由 UserPromptSubmit hook 開；Cowork 要用到工具時，下面的呼叫會開
       return reply({
         protocolVersion: params.protocolVersion || '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'quest-map', version: '0.22.1' },
+        serverInfo: { name: 'quest-map', version: '0.23.0' },
         instructions: REMOTE ? REMOTE_INSTRUCTIONS : INSTRUCTIONS
       });
     case 'ping': return reply({});
