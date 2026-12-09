@@ -3,6 +3,7 @@
 const path = require('path');
 const { t: tr, all } = require('./i18n');
 const { parsePlan } = require('./plan-md');
+const { isPlanTool, planItems } = require('./plan-tool');
 
 const short = (s, n) => {
   s = String(s || '').replace(/\s+/g, ' ').trim();
@@ -390,7 +391,8 @@ function createSession() {
     if (e.cwd && !S.project) S.project = path.basename(e.cwd);
     const tool = e.tool_name, input = e.tool_input || {};
     if (e.spec_ambiguous !== undefined) S.specAmbiguous = S.bound ? 0 : Number(e.spec_ambiguous) || 0;   // 有好幾個進行中的變更、還不確定是哪一個
-    const isTodoTool = tool === 'TodoWrite' || tool === 'TaskCreate' || tool === 'TaskUpdate';
+    const planTool = isPlanTool(tool);   // Claude 桌面版的清單工具（mcp__ccd_turn__update_plan）
+    const isTodoTool = tool === 'TodoWrite' || tool === 'TaskCreate' || tool === 'TaskUpdate' || planTool;
     if ((S.specBound || S.bound === 'quest') && isTodoTool) return false;   // 這個對話以規格任務檔（或 quest_plan）為準
     const spec = e.spec_tasks && S.prompted && e.hook_event_name !== 'UserPromptSubmit' && e.hook_event_name !== 'Notification' ? onSpecTasks(e.spec_tasks) : false;
     switch (e.hook_event_name) {
@@ -409,11 +411,13 @@ function createSession() {
           const ok = md && S.prompted ? onPlanMd(String(md)) : false;
           return clearWait() || ok;
         }
-        if (tool === 'TodoWrite' || tool === 'TaskCreate' || tool === 'TaskUpdate') {
+        if (isTodoTool) {
+          if (planTool && !planItems(input)) return false;   // 讀不出清單就當沒這回事，不要清掉計畫骨架
           if (S.bound === 'plan') resetFromPlan();   // 真正的待辦清單來了，換掉計畫骨架
           if (!S.bound) S.bound = 'todo';
           const was = cupId();
           if (tool === 'TodoWrite') onTodos(input.todos);
+          else if (planTool) onTodos(planItems(input));
           else if (tool === 'TaskCreate') onTaskCreate(input, e.tool_response);
           else onTaskUpdate(input);
           if (cupId() !== was) S.activity = null;   // 換到另一關了，上一關的動作不要帶過來
@@ -427,7 +431,7 @@ function createSession() {
       }
       case 'PostToolUseFailure': {
         // 工具失敗時 Claude Code 只發這個、不發 PostToolUse。沒處理的話，按了同意但工具失敗，橘色會一直卡著
-        if (tool === 'TodoWrite' || tool === 'TaskCreate' || tool === 'TaskUpdate' || !S.prompted) return false;
+        if (isTodoTool || !S.prompted) return false;
         const before = S.activity && S.activity.text;
         const cleared = clearWait();
         { const k = e.is_interrupt ? 'act.interrupted' : 'act.failed'; S.activity = { text: tr(k), k, done: true }; }
