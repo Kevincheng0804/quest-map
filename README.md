@@ -475,6 +475,16 @@ npm start
 
 發新版的步驟見 [RELEASING.md](RELEASING.md)。
 
+## 回報問題
+
+遇到問題或有想法，請到 [GitHub Issues](https://github.com/Kevincheng0804/quest-map/issues) 開一個 Issue，選「回報問題」會有範本。為了更快找到原因，請附上：
+
+- 外掛版本（`http://127.0.0.1:47600/version`）、作業系統、在哪裡用（Claude Code、桌面版、Cowork、Spectra）。
+- `http://127.0.0.1:47600/stats` 的內容。它只有事件名稱與次數、對話的資料夾名稱與進度，**不含**你說的話、指令或檔案內容；貼之前請看一遍，不想公開的資料夾名稱請改掉。
+- 截圖（先遮掉不想公開的內容）。
+
+另外，「疑難排解」那一節的幾個步驟（確認版本、重開新對話、看 `/stats`）常常就能解決，建議先試。
+
 ## 授權
 
 [MIT License](LICENSE)：可以自由使用、修改、散布，保留版權聲明即可。
