@@ -12,5 +12,6 @@
   "devDependencies": {
     "electron": "^33.4.11"
   },
-  "private": true
+  "private": true,
+  "license": "MIT"
 }
